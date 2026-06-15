@@ -17,6 +17,8 @@
 package com.android.calendar.event;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import com.android.calendar.calendarcommon2.Time;
 
@@ -55,5 +57,29 @@ public class EventTimezoneUtilsTest {
         long[] se = EventTimezoneUtils.startEndMillis(start, "Asia/Tokyo", end, "Asia/Tokyo");
 
         assertEquals(2L * 60 * 60 * 1000, se[1] - se[0]); // 2h apart, same zone
+    }
+
+    @Test
+    public void distinctEndZoneIsRecognised() {
+        assertTrue(EventTimezoneUtils.hasDistinctEndTimezone("America/New_York", "Europe/London"));
+    }
+
+    @Test
+    public void sameZoneIsNotDistinct() {
+        assertFalse(EventTimezoneUtils.hasDistinctEndTimezone("Asia/Tokyo", "Asia/Tokyo"));
+    }
+
+    @Test
+    public void absentEndZoneMeansSameAsStart() {
+        assertFalse(EventTimezoneUtils.hasDistinctEndTimezone("Asia/Tokyo", null));
+        assertFalse(EventTimezoneUtils.hasDistinctEndTimezone("Asia/Tokyo", ""));
+    }
+
+    @Test
+    public void absentStartZoneIsNotDistinct() {
+        // With no known start zone there is nothing to compare against, so the pair is
+        // not "distinct" — callers must not render against an unknown start zone.
+        assertFalse(EventTimezoneUtils.hasDistinctEndTimezone(null, "Europe/London"));
+        assertFalse(EventTimezoneUtils.hasDistinctEndTimezone("", "Europe/London"));
     }
 }

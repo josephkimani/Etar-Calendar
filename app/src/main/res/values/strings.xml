@@ -627,6 +627,10 @@
     <string name="add_end_time_zone">Add end time zone</string>
     <!-- Description of the button that removes a separately-set end time zone [CHAR LIMIT=NONE]-->
     <string name="accessibility_clear_end_time_zone">Remove end time zone</string>
+    <!-- Event view: label before the start date/time shown in its own zone, e.g. "Starts Wed, Jul 15, 8:00 AM EDT" [CHAR LIMIT=NONE]-->
+    <string name="event_info_starts">Starts</string>
+    <!-- Event view: label before the end date/time shown in its own zone, e.g. "Ends Wed, Jul 15, 8:00 PM BST" [CHAR LIMIT=NONE]-->
+    <string name="event_info_ends">Ends</string>
     <!-- Select a time zone for a new event [CHAR LIMIT = NONE]-->
     <string name="accessibility_pick_recurrence">Repeat event</string>
     <!-- Add a reminder to an event [CHAR LIMIT = NONE]-->

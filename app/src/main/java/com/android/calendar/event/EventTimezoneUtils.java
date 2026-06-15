@@ -33,4 +33,16 @@ public final class EventTimezoneUtils {
         end.setTimezone(endTz);
         return new long[] { start.toMillis(), end.toMillis() };
     }
+
+    /**
+     * Whether the event carries a meaningful end zone: both zones are known (non-empty)
+     * and the end zone differs from the start zone. An empty or absent end zone means
+     * "same as start"; an empty start zone leaves nothing to compare against, so callers
+     * should treat the pair as not distinct rather than render against an unknown zone.
+     */
+    public static boolean hasDistinctEndTimezone(String startTz, String endTz) {
+        return startTz != null && !startTz.isEmpty()
+                && endTz != null && !endTz.isEmpty()
+                && !endTz.equals(startTz);
+    }
 }

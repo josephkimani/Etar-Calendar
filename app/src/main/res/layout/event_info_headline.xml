@@ -106,6 +106,19 @@
         android:textColor="@color/event_info_headline_transparent_color"
         android:textSize="14sp" />
 
+    <!-- WHEN (per-side time zones, shown only when start/end zones differ) -->
+
+    <TextView
+        android:id="@+id/when_timezones"
+        style="?android:attr/textAppearanceLarge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dip"
+        android:textColor="@color/event_info_headline_color"
+        android:textIsSelectable="true"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
     <!-- WHERE -->
 
     <TextView

@@ -63,6 +63,8 @@ import android.provider.ContactsContract.QuickContact;
 import android.text.Spannable;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
+import android.text.format.DateFormat;
+import android.text.format.DateUtils;
 import android.text.method.LinkMovementMethod;
 import android.text.method.MovementMethod;
 import android.text.style.ForegroundColorSpan;
@@ -114,6 +116,7 @@ import com.android.calendar.event.AttendeesView;
 import com.android.calendar.event.EditEventActivity;
 import com.android.calendar.event.EditEventHelper;
 import com.android.calendar.event.EventColorPickerDialog;
+import com.android.calendar.event.EventTimezoneUtils;
 import com.android.calendar.event.EventViewUtils;
 import com.android.calendar.event.ExtendedProperty;
 import com.android.calendar.icalendar.IcalendarUtils;
@@ -121,6 +124,7 @@ import com.android.calendar.icalendar.Organizer;
 import com.android.calendar.icalendar.VCalendar;
 import com.android.calendar.icalendar.VEvent;
 import com.android.calendar.settings.GeneralPreferences;
+import com.android.calendar.timezonepicker.TimeZonePickerUtils;
 import com.android.calendar.calendarcommon2.DateException;
 import com.android.calendar.calendarcommon2.Duration;
 import com.android.calendar.calendarcommon2.EventRecurrence;
@@ -137,7 +141,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Formatter;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -281,7 +287,8 @@ public class EventInfoFragment extends DialogFragment implements OnCheckedChange
         Events.DURATION,             // 22
         Events.ORIGINAL_SYNC_ID,     // 23 do not remove; used in DeleteEventHelper
         Events.AVAILABILITY,         // 24
-        Events.ACCESS_LEVEL          // 25
+        Events.ACCESS_LEVEL,         // 25
+        Events.EVENT_END_TIMEZONE    // 26
     };
     private static final int EVENT_INDEX_ID = 0;
     private static final int EVENT_INDEX_TITLE = 1;
@@ -308,6 +315,7 @@ public class EventInfoFragment extends DialogFragment implements OnCheckedChange
     private static final int EVENT_INDEX_DURATION = 22;
     private static final int EVENT_INDEX_AVAILABILITY = 24;
     private static final int EVENT_INDEX_ACCESS_LEVEL = 25;
+    private static final int EVENT_INDEX_END_TIMEZONE = 26;
     private static final String[] ATTENDEES_PROJECTION = new String[] {
         Attendees._ID,                      // 0
         Attendees.ATTENDEE_NAME,            // 1
@@ -408,8 +416,10 @@ public class EventInfoFragment extends DialogFragment implements OnCheckedChange
     private boolean mEventDeletionStarted = false;
     private TextView mTitle;
     private TextView mWhenDateTime;
+    private TextView mWhenTimezones;
     private TextView mWhere;
     private TextView mWhenRepeat;
+    private TimeZonePickerUtils mTzPickerUtils;
     private TextView mEventOrganizer;
     private TextView mCalendarName;
     private ExpandableTextView mDesc;
@@ -831,6 +841,7 @@ public class EventInfoFragment extends DialogFragment implements OnCheckedChange
         mErrorMsgView = mView.findViewById(R.id.event_info_error_msg);
         mTitle = (TextView) mView.findViewById(R.id.title);
         mWhenDateTime = (TextView) mView.findViewById(R.id.when_datetime);
+        mWhenTimezones = (TextView) mView.findViewById(R.id.when_timezones);
         mWhere = (TextView) mView.findViewById(R.id.where);
         mWhenRepeat = (TextView) mView.findViewById(R.id.when_repeat);
         mEventOrganizer = (TextView) mView.findViewById(R.id.organizer);
@@ -1696,6 +1707,59 @@ public class EventInfoFragment extends DialogFragment implements OnCheckedChange
                     Spannable.SPAN_INCLUSIVE_INCLUSIVE);
             setTextCommon(view, R.id.when_datetime, sb);
         }
+
+        updateWhenTimezones(context);
+    }
+
+    /**
+     * When the event keeps its start and end in different zones, show each end in its own
+     * zone below the (local-time) when line. Single-zone, all-day and recurring events show
+     * nothing here (the editor keeps a single zone for those), so the common case looks
+     * exactly as before.
+     */
+    private void updateWhenTimezones(Context context) {
+        if (mWhenTimezones == null) {
+            return;
+        }
+        String startTimezone = mEventCursor.getString(EVENT_INDEX_EVENT_TIMEZONE);
+        String endTimezone = mEventCursor.getString(EVENT_INDEX_END_TIMEZONE);
+        String rrule = mEventCursor.getString(EVENT_INDEX_RRULE);
+        if (mAllDay || !TextUtils.isEmpty(rrule)
+                || !EventTimezoneUtils.hasDistinctEndTimezone(startTimezone, endTimezone)) {
+            mWhenTimezones.setVisibility(View.GONE);
+            return;
+        }
+        if (mTzPickerUtils == null) {
+            mTzPickerUtils = new TimeZonePickerUtils(mActivity);
+        }
+        // Build "<label> <date/time + zone>" per side. A plain label prefix (rather than a
+        // templated string) keeps the zone label's spans and can't throw on a translation
+        // that drops a placeholder.
+        SpannableStringBuilder text = new SpannableStringBuilder();
+        text.append(context.getText(R.string.event_info_starts)).append(' ')
+                .append(formatInZone(context, mStartMillis, startTimezone));
+        text.append('\n');
+        text.append(context.getText(R.string.event_info_ends)).append(' ')
+                .append(formatInZone(context, mEndMillis, endTimezone));
+        mWhenTimezones.setText(text);
+        mWhenTimezones.setVisibility(View.VISIBLE);
+    }
+
+    /** Formats an instant in the given zone and appends that zone's GMT label. */
+    private CharSequence formatInZone(Context context, long millis, String timezone) {
+        int flags = DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_WEEKDAY
+                | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_ABBREV_MONTH
+                | DateUtils.FORMAT_ABBREV_WEEKDAY;
+        if (DateFormat.is24HourFormat(context)) {
+            flags |= DateUtils.FORMAT_24HOUR;
+        }
+        Formatter formatter = new Formatter(new StringBuilder(50), Locale.getDefault());
+        String when = DateUtils.formatDateRange(context, formatter, millis, millis, flags,
+                timezone).toString();
+        SpannableStringBuilder sb = new SpannableStringBuilder(when);
+        sb.append("  ");
+        sb.append(mTzPickerUtils.getGmtDisplayName(context, timezone, millis, true));
+        return sb;
     }
 
     private void updateAdaptiveTextAndIconColors() {
@@ -1708,6 +1772,9 @@ public class EventInfoFragment extends DialogFragment implements OnCheckedChange
             mTitle.setTextColor(color);
             mWhere.setTextColor(color);
             mWhenRepeat.setTextColor(color);
+            if (mWhenTimezones != null) {
+                mWhenTimezones.setTextColor(color);
+            }
             color = Utils.getAdaptiveTextColor(mContext,
                     mContext.getResources().getColor(R.color.event_info_headline_link_color), mCurrentColor);
             mWhere.setLinkTextColor(color);
