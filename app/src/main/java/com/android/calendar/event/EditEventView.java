@@ -463,7 +463,10 @@ public class EditEventView implements View.OnClickListener, DialogInterface.OnCa
     }
 
     private boolean hasDistinctEndTimezone() {
-        return !TextUtils.isEmpty(mEndTimezone);
+        // An end zone equal to the start zone is not a distinct zone: collapse the
+        // end-zone row back to the "Add end time zone" affordance and persist no
+        // separate end zone, so the editor and the event-view screen agree.
+        return !TextUtils.isEmpty(mEndTimezone) && !mEndTimezone.equals(mTimezone);
     }
 
     private String effectiveEndTimezone() {
